@@ -1,0 +1,57 @@
+@using Desklist.Web.ViewComponents
+@model SessionSidebarModel
+
+<div class="brand">
+    <span class="brand-mark">@Icons.Get("mic", 18)</span>
+    <a class="brand-text" asp-controller="Sessions" asp-action="Index">
+        <strong>Recapper</strong>
+        <small>Private, local conversation notes</small>
+    </a>
+</div>
+
+<a class="btn btn-new" asp-controller="Sessions" asp-action="Import" title="New conversation (N)">
+    @Icons.Get("plus", 16) New conversation
+</a>
+
+<form class="side-search" method="get" asp-controller="Sessions" asp-action="Index" role="search">
+    @Icons.Get("search", 15, "side-search-ic")
+    <input type="search" name="q" value="@Model.Query" id="global-search" autocomplete="off"
+           placeholder="Search transcripts…" aria-label="Search all transcripts" />
+    <kbd class="side-kbd">Ctrl K</kbd>
+</form>
+<p class="side-hint" id="search-hint" hidden>Filtering titles · press <kbd>Enter</kbd> to search inside transcripts</p>
+
+<div class="side-head">
+    <span>Sessions</span>
+    <span class="side-count">@Model.Sessions.Count</span>
+</div>
+
+<nav class="session-list" aria-label="All sessions">
+    @foreach (var s in Model.Sessions)
+    {
+        var (text, css) = Ui.Status(s);
+        var active = s.Id == Model.ActiveId;
+        <a class="session-item @(active ? "active" : "")" asp-controller="Sessions" asp-action="Details" asp-route-id="@s.Id"
+           aria-current="@(active ? "page" : null)" data-title="@s.Title.ToLowerInvariant()">
+            <span class="si-title">@s.Title</span>
+            <span class="si-meta">
+                <span>@s.StartedAt.ToLocalTime().ToString("MMM d, HH:mm") · @Ui.Duration(s.DurationMs)</span>
+                <span class="chip @css">@text</span>
+            </span>
+        </a>
+    }
+    @if (Model.Sessions.Count == 0)
+    {
+        <p class="side-empty">No sessions yet.<br />Import a transcript or a recording.</p>
+    }
+    <p class="side-empty" id="side-nomatch" hidden>No titles match.</p>
+</nav>
+
+<div class="side-foot">
+    <a asp-controller="Home" asp-action="Privacy" class="side-link">@Icons.Get("shield", 15) Privacy</a>
+    <span class="spacer"></span>
+    <button type="button" class="icon-btn side-icon" data-open-dialog="shortcuts" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">@Icons.Get("keyboard", 16)</button>
+    <button type="button" class="icon-btn side-icon" data-theme-toggle aria-label="Toggle dark mode" title="Toggle dark mode (T)">
+        <span class="when-light">@Icons.Get("moon", 16)</span><span class="when-dark">@Icons.Get("sun", 16)</span>
+    </button>
+</div>

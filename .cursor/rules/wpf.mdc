@@ -1,0 +1,11 @@
+---
+description: WPF / MVVM conventions for the desktop app
+globs: ["src/Desklist.Desktop/**"]
+alwaysApply: false
+---
+- MVVM with CommunityToolkit.Mvvm: `[ObservableProperty]`, `[RelayCommand]`, `NotifyCanExecuteChangedFor`.
+- No code-behind logic beyond wiring (one-line event-to-command forwards are fine).
+- Dialogs go through `IDialogService` so view models stay testable.
+- Marshal device callbacks to the UI with `Dispatcher.Invoke`; never touch bound collections from a capture thread.
+- Every interactive control has `AutomationProperties.Name` (screen readers, UI tests).
+- WPF implicit usings do not include System.IO; add `using System.IO;` when needed.

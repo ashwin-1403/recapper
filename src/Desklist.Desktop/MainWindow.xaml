@@ -1,0 +1,785 @@
+﻿<Window x:Class="Desklist.Desktop.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="clr-namespace:Desklist.Desktop.ViewModels"
+        mc:Ignorable="d"
+        d:DataContext="{d:DesignInstance Type=vm:MainViewModel}"
+        Title="Recapper" Height="760" Width="1240" MinHeight="560" MinWidth="960"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource Canvas}" FontFamily="{StaticResource UiFont}" Foreground="{StaticResource Text}"
+        UseLayoutRounding="True" TextOptions.TextFormattingMode="Display"
+        PreviewKeyDown="Window_PreviewKeyDown">
+
+    <Window.InputBindings>
+        <KeyBinding Gesture="Ctrl+R" Command="{Binding ToggleRecordingCommand}" />
+        <KeyBinding Gesture="Ctrl+P" Command="{Binding PauseResumeCommand}" />
+        <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveNotesCommand}" />
+        <KeyBinding Gesture="Ctrl+G" Command="{Binding GenerateNotesCommand}" />
+        <KeyBinding Gesture="Ctrl+I" Command="{Binding ImportTranscriptCommand}" />
+        <KeyBinding Gesture="Ctrl+OemComma" Command="{Binding ToggleSettingsCommand}" />
+        <KeyBinding Key="F5" Command="{Binding RefreshCommand}" />
+        <KeyBinding Key="Escape" Command="{Binding CloseOverlaysCommand}" />
+    </Window.InputBindings>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="300" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- =================== Sidebar =================== -->
+        <Grid Background="{StaticResource Sidebar}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Brand -->
+            <DockPanel Margin="20,20,16,18">
+                <Border Width="34" Height="34" CornerRadius="10" Background="{StaticResource Accent}">
+                    <TextBlock Text="&#xE720;" Style="{StaticResource Icon}" Foreground="White" FontSize="16" HorizontalAlignment="Center" />
+                </Border>
+                <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="Recapper" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource SidebarText}" />
+                    <TextBlock Text="Private, local conversation notes" FontSize="11" Foreground="{StaticResource SidebarMuted}" />
+                </StackPanel>
+            </DockPanel>
+
+            <!-- Recorder card -->
+            <Border Grid.Row="1" Margin="16,0,16,14" Padding="14" CornerRadius="14" BorderThickness="1">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Background" Value="{StaticResource SidebarRaised}" />
+                        <Setter Property="BorderBrush" Value="{StaticResource SidebarBorder}" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsRecording}" Value="True">
+                                <Setter Property="BorderBrush" Value="#7A2A30" />
+                                <Setter Property="Background" Value="#2A1D24" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <Grid>
+                    <!-- Idle -->
+                    <StackPanel Visibility="{Binding IsRecordingOrPaused, Converter={x:Static vm:BoolToVisibleConverter.Instance}, ConverterParameter=invert}">
+                        <Button Style="{StaticResource DangerButton}" Command="{Binding StartRecordingCommand}" Padding="14,11"
+                                AutomationProperties.Name="Start recording" ToolTip="Start recording (Ctrl+R)">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE7C8;" Style="{StaticResource Icon}" Margin="0,0,8,0" />
+                                <TextBlock Text="Start recording" />
+                            </StackPanel>
+                        </Button>
+                        <TextBlock Text="Records your microphone and the other participants on separate tracks."
+                                   Foreground="{StaticResource SidebarMuted}" FontSize="11" TextWrapping="Wrap" Margin="2,10,0,0" />
+                    </StackPanel>
+
+                    <!-- Live -->
+                    <StackPanel Visibility="{Binding IsRecordingOrPaused, Converter={x:Static vm:BoolToVisibleConverter.Instance}}">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Width="10" Height="10" VerticalAlignment="Center">
+                                <Ellipse.Style>
+                                    <Style TargetType="Ellipse">
+                                        <Setter Property="Fill" Value="{StaticResource Danger}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsRecording}" Value="True">
+                                                <DataTrigger.EnterActions>
+                                                    <BeginStoryboard x:Name="Pulse">
+                                                        <Storyboard>
+                                                            <DoubleAnimation Storyboard.TargetProperty="Opacity" From="1" To="0.2"
+                                                                             Duration="0:0:0.7" AutoReverse="True" RepeatBehavior="Forever" />
+                                                        </Storyboard>
+                                                    </BeginStoryboard>
+                                                </DataTrigger.EnterActions>
+                                                <DataTrigger.ExitActions>
+                                                    <StopStoryboard BeginStoryboardName="Pulse" />
+                                                </DataTrigger.ExitActions>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsPaused}" Value="True">
+                                                <Setter Property="Fill" Value="#F5A524" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Ellipse.Style>
+                            </Ellipse>
+                            <TextBlock Text="{Binding RecordingLabel}" Margin="8,0,0,0" FontWeight="SemiBold" FontSize="12"
+                                       Foreground="{StaticResource SidebarText}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding Elapsed}" FontFamily="{StaticResource MonoFont}" FontSize="36" Margin="0,4,0,8"
+                                   Foreground="{StaticResource SidebarText}" AutomationProperties.Name="Elapsed time" />
+
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="54" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="You" FontSize="11" Foreground="{StaticResource SidebarMuted}" />
+                            <ProgressBar Grid.Column="1" Style="{StaticResource Meter}" Value="{Binding MicLevel, Mode=OneWay}"
+                                         VerticalAlignment="Center" AutomationProperties.Name="Microphone level" />
+                        </Grid>
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="54" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Others" FontSize="11" Foreground="{StaticResource SidebarMuted}" />
+                            <ProgressBar Grid.Column="1" Style="{StaticResource Meter}" Value="{Binding SystemLevel, Mode=OneWay}"
+                                         VerticalAlignment="Center" AutomationProperties.Name="System audio level" />
+                        </Grid>
+
+                        <UniformGrid Columns="2">
+                            <Button Style="{StaticResource SidebarButton}" Command="{Binding PauseResumeCommand}" Margin="0,0,4,0"
+                                    AutomationProperties.Name="Pause or resume recording" ToolTip="Pause / resume (Ctrl+P)">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource Icon}" Margin="0,0,6,0" FontSize="12">
+                                        <TextBlock.Text>
+                                            <Binding Path="IsPaused">
+                                                <Binding.Converter>
+                                                    <vm:BoolToGlyphConverter TrueGlyph="&#xE768;" FalseGlyph="&#xE769;" />
+                                                </Binding.Converter>
+                                            </Binding>
+                                        </TextBlock.Text>
+                                    </TextBlock>
+                                    <TextBlock Text="{Binding PauseResumeLabel}" />
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource DangerButton}" Command="{Binding StopRecordingCommand}" Margin="4,0,0,0"
+                                    AutomationProperties.Name="Stop recording" ToolTip="Stop and save (Ctrl+R)">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE71A;" Style="{StaticResource Icon}" Margin="0,0,6,0" FontSize="12" />
+                                    <TextBlock Text="Stop" />
+                                </StackPanel>
+                            </Button>
+                        </UniformGrid>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Search -->
+            <Grid Grid.Row="2" Margin="16,0,16,12">
+                <TextBox x:Name="SearchBox" Style="{StaticResource SidebarInput}" Tag="Search all transcripts   Ctrl+F"
+                         Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=200}"
+                         AutomationProperties.Name="Search all transcripts">
+                    <TextBox.InputBindings>
+                        <KeyBinding Key="Escape" Command="{Binding ClearSearchCommand}" />
+                    </TextBox.InputBindings>
+                </TextBox>
+                <TextBlock Text="&#xE721;" Style="{StaticResource Icon}" FontSize="13" Foreground="{StaticResource SidebarMuted}"
+                           HorizontalAlignment="Left" Margin="11,0,0,0" IsHitTestVisible="False" />
+                <Button Content="&#xE711;" Command="{Binding ClearSearchCommand}" HorizontalAlignment="Right" Margin="0,0,3,0"
+                        Width="26" Height="26" FontSize="10" AutomationProperties.Name="Clear search" ToolTip="Clear (Esc)">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource SidebarIconButton}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding SearchText}" Value="">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+            </Grid>
+
+            <!-- Search results -->
+            <StackPanel Grid.Row="3" Margin="16,0,16,8">
+                <TextBlock Text="No matches in any transcript." Foreground="{StaticResource SidebarMuted}" FontSize="12" Margin="4,0,0,8"
+                           Visibility="{Binding NoSearchMatches, Converter={x:Static vm:BoolToVisibleConverter.Instance}}" />
+                <DockPanel Visibility="{Binding HasSearchResults, Converter={x:Static vm:BoolToVisibleConverter.Instance}}">
+                    <TextBlock DockPanel.Dock="Top" Text="{Binding SearchSummary}" Style="{StaticResource SectionLabel}" Margin="4,0,0,6" />
+                    <ListBox Style="{StaticResource CleanList}" ItemContainerStyle="{StaticResource SidebarItem}" MaxHeight="260"
+                             ItemsSource="{Binding SearchResults}" SelectedItem="{Binding SelectedSearchHit}"
+                             AutomationProperties.Name="Search results">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel>
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Right" FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="{StaticResource SidebarMuted}"
+                                                   Text="{Binding StartMs, Converter={x:Static vm:MsToClockConverter.Instance}}" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding SessionTitle}" FontWeight="SemiBold" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                    </DockPanel>
+                                    <TextBlock vm:Highlight.Snippet="{Binding Snippet}" TextWrapping="Wrap" FontSize="11" Margin="0,3,0,0"
+                                               Foreground="{StaticResource SidebarMuted}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </StackPanel>
+
+            <!-- Sessions header -->
+            <DockPanel Grid.Row="4" Margin="20,4,12,6">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Style="{StaticResource SidebarIconButton}" Content="&#xE8E5;" Command="{Binding ImportTranscriptCommand}"
+                            AutomationProperties.Name="Import transcript" ToolTip="Import a transcript (Ctrl+I)" />
+                    <Button Style="{StaticResource SidebarIconButton}" Content="&#xE72C;" Command="{Binding RefreshCommand}"
+                            AutomationProperties.Name="Refresh sessions" ToolTip="Refresh (F5)" />
+                </StackPanel>
+                <TextBlock Style="{StaticResource SectionLabel}" VerticalAlignment="Center">
+                    <Run Text="SESSIONS" />
+                    <Run Text="  " />
+                    <Run Text="{Binding SessionCountText, Mode=OneWay}" FontWeight="Normal" />
+                </TextBlock>
+            </DockPanel>
+
+            <!-- Sessions list -->
+            <Grid Grid.Row="5" Margin="12,0,12,8">
+                <ListBox Style="{StaticResource CleanList}" ItemContainerStyle="{StaticResource SidebarItem}"
+                         ItemsSource="{Binding Sessions}" SelectedItem="{Binding SelectedSession}" AutomationProperties.Name="Sessions">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel>
+                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13" TextTrimming="CharacterEllipsis" />
+                                <DockPanel Margin="0,5,0,0">
+                                    <Border DockPanel.Dock="Right" CornerRadius="8" Padding="7,1"
+                                            Background="{Binding ProcessingStatus, Converter={x:Static vm:StatusChipConverter.Instance}, ConverterParameter=bg}">
+                                        <TextBlock FontSize="10" FontWeight="SemiBold"
+                                                   Text="{Binding ProcessingStatus, Converter={x:Static vm:StatusChipConverter.Instance}, ConverterParameter=text}"
+                                                   Foreground="{Binding ProcessingStatus, Converter={x:Static vm:StatusChipConverter.Instance}, ConverterParameter=fg}" />
+                                    </Border>
+                                    <TextBlock FontSize="11" Foreground="{StaticResource SidebarMuted}" VerticalAlignment="Center">
+                                        <Run Text="{Binding StartedAt, Converter={x:Static vm:LocalTimeConverter.Instance}, ConverterParameter='MMM d, HH:mm', Mode=OneWay}" />
+                                        <Run Text=" · " />
+                                        <Run Text="{Binding DurationMs, Converter={x:Static vm:DurationConverter.Instance}, Mode=OneWay}" />
+                                    </TextBlock>
+                                </DockPanel>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <TextBlock Text="No sessions yet.&#10;Start a recording or import a transcript." TextAlignment="Center" TextWrapping="Wrap"
+                           Foreground="{StaticResource SidebarMuted}" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Center"
+                           Visibility="{Binding HasSessions, Converter={x:Static vm:BoolToVisibleConverter.Instance}, ConverterParameter=invert}" />
+            </Grid>
+
+            <!-- Footer -->
+            <Border Grid.Row="6" BorderBrush="{StaticResource SidebarBorder}" BorderThickness="0,1,0,0" Padding="12,10">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Text="On-device" FontSize="11" Foreground="{StaticResource SidebarMuted}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                    <Button HorizontalAlignment="Left" Command="{Binding ToggleSettingsCommand}" AutomationProperties.Name="Settings" ToolTip="Settings (Ctrl+,)">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource GhostButton}">
+                                <Setter Property="Foreground" Value="{StaticResource SidebarMuted}" />
+                                <Setter Property="Tag" Value="{StaticResource SidebarHover}" />
+                                <Setter Property="Padding" Value="10,6" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsSettingsOpen}" Value="True">
+                                        <Setter Property="Background" Value="{StaticResource SidebarSelected}" />
+                                        <Setter Property="Foreground" Value="{StaticResource SidebarText}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE713;" Style="{StaticResource Icon}" Margin="0,0,8,0" />
+                            <TextBlock Text="Settings" />
+                        </StackPanel>
+                    </Button>
+                </DockPanel>
+            </Border>
+        </Grid>
+
+        <!-- =================== Main area =================== -->
+        <Grid Grid.Column="1">
+
+            <!-- Empty state -->
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="420"
+                        Visibility="{Binding ShowEmptyState, Converter={x:Static vm:BoolToVisibleConverter.Instance}}">
+                <Border Width="72" Height="72" CornerRadius="36" Background="{StaticResource AccentSoft}" HorizontalAlignment="Center">
+                    <TextBlock Text="&#xE8BD;" Style="{StaticResource Icon}" FontSize="30" Foreground="{StaticResource Accent}" HorizontalAlignment="Center" />
+                </Border>
+                <TextBlock Text="Pick a conversation" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,18,0,6" />
+                <TextBlock TextWrapping="Wrap" TextAlignment="Center" Foreground="{StaticResource Muted}"
+                           Text="Choose a session on the left, start a new recording, or import a transcript. Notes, transcript and speakers appear here." />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,20,0,0">
+                    <Button Style="{StaticResource DangerButton}" Command="{Binding StartRecordingCommand}" AutomationProperties.Name="Start recording from empty state">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE7C8;" Style="{StaticResource Icon}" Margin="0,0,8,0" />
+                            <TextBlock Text="Record" />
+                        </StackPanel>
+                    </Button>
+                    <Button Command="{Binding ImportTranscriptCommand}" Margin="8,0,0,0" AutomationProperties.Name="Import transcript from empty state">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE8E5;" Style="{StaticResource Icon}" Margin="0,0,8,0" />
+                            <TextBlock Text="Import transcript" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+                <TextBlock Text="Ctrl+R record · Ctrl+I import · Ctrl+F search" Foreground="{StaticResource Muted}" FontSize="11"
+                           HorizontalAlignment="Center" Margin="0,16,0,0" />
+            </StackPanel>
+
+            <!-- Session -->
+            <Grid Margin="28,22,28,22" Visibility="{Binding ShowSession, Converter={x:Static vm:BoolToVisibleConverter.Instance}}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- Header -->
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,4,0,0">
+                        <Button Style="{StaticResource PrimaryButton}" Command="{Binding GenerateNotesCommand}"
+                                AutomationProperties.Name="Generate notes" ToolTip="Write notes from the transcript (Ctrl+G)">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE945;" Style="{StaticResource Icon}" Margin="0,0,8,0" />
+                                <TextBlock Text="Generate notes" />
+                            </StackPanel>
+                        </Button>
+                        <Button Command="{Binding TranscribeCommand}" Margin="8,0,0,0"
+                                AutomationProperties.Name="Transcribe" ToolTip="Run Whisper on the recording again">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE720;" Style="{StaticResource Icon}" Margin="0,0,8,0" />
+                                <TextBlock Text="Transcribe" />
+                            </StackPanel>
+                        </Button>
+                        <Border Margin="8,0,0,0" CornerRadius="8" BorderThickness="1" BorderBrush="{StaticResource Border}" Background="{StaticResource Card}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xEDE1;" Style="{StaticResource Icon}" Foreground="{StaticResource Muted}" Margin="10,0,2,0" FontSize="13"
+                                           ToolTip="Export" />
+                                <Button Style="{StaticResource SegmentButton}" Content=".md" Command="{Binding ExportCommand}" CommandParameter="Markdown"
+                                        AutomationProperties.Name="Export as Markdown" ToolTip="Export notes + transcript as Markdown" />
+                                <Button Style="{StaticResource SegmentButton}" Content=".txt" Command="{Binding ExportCommand}" CommandParameter="Text"
+                                        AutomationProperties.Name="Export as text" ToolTip="Export as plain text" />
+                                <Button Style="{StaticResource SegmentButton}" Content=".srt" Command="{Binding ExportCommand}" CommandParameter="Srt"
+                                        AutomationProperties.Name="Export as subtitles" ToolTip="Export as SRT subtitles" />
+                            </StackPanel>
+                        </Border>
+                        <Button Style="{StaticResource DangerIconButton}" Content="&#xE74D;" Command="{Binding DeleteCommand}" Margin="8,0,0,0"
+                                AutomationProperties.Name="Delete session" ToolTip="Delete this session" />
+                    </StackPanel>
+
+                    <StackPanel>
+                        <TextBox Style="{StaticResource InlineEdit}" Text="{Binding SessionTitle, UpdateSourceTrigger=PropertyChanged}"
+                                 FontSize="24" FontWeight="SemiBold" Margin="-6,0,0,0" Tag="Untitled session"
+                                 AutomationProperties.Name="Session title" ToolTip="Click to rename · Enter saves">
+                            <TextBox.InputBindings>
+                                <KeyBinding Key="Return" Command="{Binding RenameSessionCommand}" />
+                            </TextBox.InputBindings>
+                        </TextBox>
+                        <WrapPanel Margin="0,8,0,0">
+                            <Border Style="{StaticResource Chip}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE787;" Style="{StaticResource Icon}" FontSize="11" Foreground="{StaticResource Muted}" Margin="0,0,6,0" />
+                                    <TextBlock FontSize="12" Foreground="{StaticResource Muted}"
+                                               Text="{Binding SelectedSession.StartedAt, Converter={x:Static vm:LocalTimeConverter.Instance}, ConverterParameter='ddd, MMM d yyyy · HH:mm'}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Chip}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE823;" Style="{StaticResource Icon}" FontSize="11" Foreground="{StaticResource Muted}" Margin="0,0,6,0" />
+                                    <TextBlock FontSize="12" Foreground="{StaticResource Muted}"
+                                               Text="{Binding SelectedSession.DurationMs, Converter={x:Static vm:DurationConverter.Instance}}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Chip}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE716;" Style="{StaticResource Icon}" FontSize="11" Foreground="{StaticResource Muted}" Margin="0,0,6,0" />
+                                    <TextBlock FontSize="12" Foreground="{StaticResource Muted}" Text="{Binding SpeakerCount, StringFormat='{}{0} speakers'}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Chip}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE8D2;" Style="{StaticResource Icon}" FontSize="11" Foreground="{StaticResource Muted}" Margin="0,0,6,0" />
+                                    <TextBlock FontSize="12" Foreground="{StaticResource Muted}" Text="{Binding WordCount, StringFormat='{}{0} words'}" />
+                                </StackPanel>
+                            </Border>
+                        </WrapPanel>
+                    </StackPanel>
+                </DockPanel>
+
+                <!-- Processing banner -->
+                <Border Grid.Row="1" Background="{StaticResource AccentSoft}" CornerRadius="10" Padding="14,10" Margin="0,16,0,0"
+                        Visibility="{Binding IsProcessing, Converter={x:Static vm:BoolToVisibleConverter.Instance}}">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="Cancel" Command="{Binding CancelProcessingCommand}"
+                                Foreground="{StaticResource Accent}" Tag="#E0DBFB" AutomationProperties.Name="Cancel processing" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Status}" Foreground="{StaticResource Accent}" FontWeight="SemiBold" />
+                            <ProgressBar Style="{StaticResource Busy}" Margin="0,8,12,0" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+
+                <!-- Tabs -->
+                <TabControl Grid.Row="2" Style="{StaticResource PillTabs}" SelectedIndex="{Binding SelectedTab}" Margin="0,18,0,0">
+
+                    <!-- Notes -->
+                    <TabItem AutomationProperties.Name="Notes tab">
+                        <TabItem.Header>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE70B;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,7,0" />
+                                <TextBlock Text="Notes" />
+                            </StackPanel>
+                        </TabItem.Header>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="16" />
+                                <ColumnDefinition Width="270" />
+                            </Grid.ColumnDefinitions>
+
+                            <Border Style="{StaticResource CardBorder}">
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Border}" BorderThickness="0,0,0,1" Padding="16,10">
+                                        <DockPanel>
+                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                                <Button Style="{StaticResource IconButton}" Content="&#xE8C8;" Command="{Binding CopyNotesCommand}"
+                                                        AutomationProperties.Name="Copy notes" ToolTip="Copy notes to the clipboard" />
+                                                <Button Style="{StaticResource PrimaryButton}" Command="{Binding SaveNotesCommand}" Margin="6,0,0,0" Padding="12,5"
+                                                        AutomationProperties.Name="Save notes" ToolTip="Save (Ctrl+S)">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Text="&#xE74E;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0" />
+                                                        <TextBlock Text="Save" />
+                                                    </StackPanel>
+                                                </Button>
+                                            </StackPanel>
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <TextBlock Text="Notes" Style="{StaticResource CardTitle}" />
+                                                <TextBlock Text="Markdown" Foreground="{StaticResource Muted}" FontSize="11" Margin="8,0" VerticalAlignment="Center" />
+                                                <Border Background="#FFF4DB" CornerRadius="8" Padding="8,1" VerticalAlignment="Center"
+                                                        Visibility="{Binding IsNotesDirty, Converter={x:Static vm:BoolToVisibleConverter.Instance}}">
+                                                    <TextBlock Text="● Unsaved changes" Foreground="#A06A00" FontSize="11" />
+                                                </Border>
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                    <TextBox Style="{StaticResource InputBox}" BorderThickness="0" Background="Transparent" Padding="16,14"
+                                             Text="{Binding NotesMarkdown, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" AcceptsTab="True"
+                                             TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Stretch"
+                                             FontFamily="{StaticResource MonoFont}" FontSize="13"
+                                             Tag="No notes yet. Click “Generate notes” (Ctrl+G) to write them from the transcript."
+                                             AutomationProperties.Name="Notes in Markdown" />
+                                </DockPanel>
+                            </Border>
+
+                            <!-- Speakers -->
+                            <Border Grid.Column="2" Style="{StaticResource CardBorder}" Padding="16,14">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Top" Text="Speakers" Style="{StaticResource CardTitle}" />
+                                    <TextBlock DockPanel.Dock="Top" Text="Click a name to rename. Enter saves, and the new name sticks after re-transcribing."
+                                               Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,3,0,12" />
+                                    <Grid>
+                                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                            <ItemsControl ItemsSource="{Binding Speakers}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Grid Margin="0,0,0,10">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <Border Width="34" Height="34" CornerRadius="17" VerticalAlignment="Top"
+                                                                    Background="{Binding Name, Converter={x:Static vm:NameBrushConverter.Instance}}">
+                                                                <TextBlock Text="{Binding Name, Converter={x:Static vm:InitialsConverter.Instance}}" Foreground="White"
+                                                                           FontWeight="SemiBold" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                            </Border>
+                                                            <StackPanel Grid.Column="1" Margin="6,0,2,0">
+                                                                <TextBox Style="{StaticResource InlineEdit}" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
+                                                                         FontWeight="SemiBold" AutomationProperties.Name="Speaker name">
+                                                                    <TextBox.InputBindings>
+                                                                        <KeyBinding Key="Return" Command="{Binding RenameCommand}" />
+                                                                    </TextBox.InputBindings>
+                                                                </TextBox>
+                                                                <TextBlock Text="{Binding Source, Converter={x:Static vm:SourceLabelConverter.Instance}}"
+                                                                           Foreground="{StaticResource Muted}" FontSize="11" Margin="6,0,0,0" />
+                                                            </StackPanel>
+                                                            <Button Grid.Column="2" Style="{StaticResource IconButton}" Content="&#xE8FB;" Width="30" Height="30"
+                                                                    Command="{Binding RenameCommand}" VerticalAlignment="Top"
+                                                                    AutomationProperties.Name="Save speaker name" ToolTip="Save name" />
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </ScrollViewer>
+                                        <TextBlock Text="No speakers yet." Foreground="{StaticResource Muted}" FontSize="12"
+                                                   Visibility="{Binding HasSegments, Converter={x:Static vm:BoolToVisibleConverter.Instance}, ConverterParameter=invert}" />
+                                    </Grid>
+                                </DockPanel>
+                            </Border>
+                        </Grid>
+                    </TabItem>
+
+                    <!-- Transcript -->
+                    <TabItem AutomationProperties.Name="Transcript tab">
+                        <TabItem.Header>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE8BD;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,7,0" />
+                                <TextBlock Text="Transcript" />
+                            </StackPanel>
+                        </TabItem.Header>
+                        <Border Style="{StaticResource CardBorder}">
+                            <DockPanel>
+                                <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Border}" BorderThickness="0,0,0,1" Padding="14,10">
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding TranscriptSummary}" Foreground="{StaticResource Muted}"
+                                                   FontSize="12" VerticalAlignment="Center" />
+                                        <Grid Width="320" HorizontalAlignment="Left">
+                                            <TextBox Style="{StaticResource InputBox}" Padding="30,6,10,6" Tag="Filter by word or speaker…"
+                                                     Text="{Binding TranscriptFilter, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Filter transcript">
+                                                <TextBox.InputBindings>
+                                                    <KeyBinding Key="Escape" Command="{Binding ClearTranscriptFilterCommand}" />
+                                                </TextBox.InputBindings>
+                                            </TextBox>
+                                            <TextBlock Text="&#xE71C;" Style="{StaticResource Icon}" FontSize="12" Foreground="{StaticResource Muted}"
+                                                       HorizontalAlignment="Left" Margin="11,0,0,0" IsHitTestVisible="False" />
+                                        </Grid>
+                                    </DockPanel>
+                                </Border>
+                                <Grid>
+                                    <ListBox x:Name="TranscriptList" Style="{StaticResource CleanList}" ItemContainerStyle="{StaticResource TranscriptItem}"
+                                             ItemsSource="{Binding TranscriptView}" SelectedItem="{Binding SelectedSegment}" Padding="8"
+                                             AutomationProperties.Name="Transcript" ToolTip="Double-click a line to edit it"
+                                             SelectionChanged="TranscriptList_SelectionChanged" MouseDoubleClick="TranscriptList_MouseDoubleClick">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <Border Width="32" Height="32" CornerRadius="16" VerticalAlignment="Top"
+                                                            Background="{Binding SpeakerName, Converter={x:Static vm:NameBrushConverter.Instance}}">
+                                                        <TextBlock Text="{Binding SpeakerName, Converter={x:Static vm:InitialsConverter.Instance}}" Foreground="White"
+                                                                   FontWeight="SemiBold" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                    </Border>
+                                                    <StackPanel Grid.Column="1" Margin="12,0,8,0">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <TextBlock Text="{Binding SpeakerName}" FontWeight="SemiBold"
+                                                                       Foreground="{Binding SpeakerName, Converter={x:Static vm:NameBrushConverter.Instance}}" />
+                                                            <TextBlock Text="{Binding Clock}" FontFamily="{StaticResource MonoFont}" FontSize="11"
+                                                                       Foreground="{StaticResource Muted}" Margin="10,0,0,0" VerticalAlignment="Center" />
+                                                            <Border Background="#ECEDF3" CornerRadius="6" Padding="6,0" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                                    Visibility="{Binding Edited, Converter={x:Static vm:BoolToVisibleConverter.Instance}}">
+                                                                <TextBlock Text="edited" FontSize="10" Foreground="{StaticResource Muted}" />
+                                                            </Border>
+                                                        </StackPanel>
+                                                        <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="13.5" LineHeight="20" Margin="0,3,0,0"
+                                                                   Visibility="{Binding IsEditing, Converter={x:Static vm:BoolToVisibleConverter.Instance}, ConverterParameter=invert}" />
+                                                        <StackPanel Margin="0,6,0,0" Visibility="{Binding IsEditing, Converter={x:Static vm:BoolToVisibleConverter.Instance}}">
+                                                            <TextBox Style="{StaticResource InputBox}" Text="{Binding Draft, UpdateSourceTrigger=PropertyChanged}"
+                                                                     TextWrapping="Wrap" AutomationProperties.Name="Edit transcript line"
+                                                                     IsVisibleChanged="EditBox_IsVisibleChanged">
+                                                                <TextBox.InputBindings>
+                                                                    <KeyBinding Key="Return" Command="{Binding SaveCommand}" />
+                                                                    <KeyBinding Key="Escape" Command="{Binding CancelEditCommand}" />
+                                                                </TextBox.InputBindings>
+                                                            </TextBox>
+                                                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                                                <Button Style="{StaticResource PrimaryButton}" Content="Save" Padding="12,4" Command="{Binding SaveCommand}"
+                                                                        AutomationProperties.Name="Save line" />
+                                                                <Button Style="{StaticResource GhostButton}" Content="Cancel" Padding="12,4" Margin="6,0,0,0"
+                                                                        Command="{Binding CancelEditCommand}" AutomationProperties.Name="Cancel editing" />
+                                                                <TextBlock Text="Enter saves · Esc cancels" Foreground="{StaticResource Muted}" FontSize="11"
+                                                                           VerticalAlignment="Center" Margin="10,0,0,0" />
+                                                            </StackPanel>
+                                                        </StackPanel>
+                                                    </StackPanel>
+                                                    <Button Grid.Column="2" Content="&#xE70F;" Command="{Binding BeginEditCommand}" VerticalAlignment="Top"
+                                                            Width="30" Height="30" AutomationProperties.Name="Edit line" ToolTip="Edit this line">
+                                                        <Button.Style>
+                                                            <Style TargetType="Button" BasedOn="{StaticResource IconButton}">
+                                                                <Setter Property="Visibility" Value="Hidden" />
+                                                                <Style.Triggers>
+                                                                    <MultiDataTrigger>
+                                                                        <MultiDataTrigger.Conditions>
+                                                                            <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True" />
+                                                                            <Condition Binding="{Binding IsEditing}" Value="False" />
+                                                                        </MultiDataTrigger.Conditions>
+                                                                        <Setter Property="Visibility" Value="Visible" />
+                                                                    </MultiDataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Button.Style>
+                                                    </Button>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center"
+                                                Visibility="{Binding HasSegments, Converter={x:Static vm:BoolToVisibleConverter.Instance}, ConverterParameter=invert}">
+                                        <TextBlock Text="&#xE720;" Style="{StaticResource Icon}" FontSize="28" Foreground="{StaticResource Muted}" HorizontalAlignment="Center" />
+                                        <TextBlock Text="No transcript yet" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,4" />
+                                        <TextBlock Text="Click Transcribe to run Whisper on the recording." Foreground="{StaticResource Muted}" HorizontalAlignment="Center" />
+                                    </StackPanel>
+                                </Grid>
+                            </DockPanel>
+                        </Border>
+                    </TabItem>
+                </TabControl>
+            </Grid>
+
+            <!-- Settings -->
+            <ScrollViewer VerticalScrollBarVisibility="Auto"
+                          Visibility="{Binding IsSettingsOpen, Converter={x:Static vm:BoolToVisibleConverter.Instance}}">
+                <StackPanel Margin="28,22" MaxWidth="760" HorizontalAlignment="Left">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE711;" Command="{Binding ToggleSettingsCommand}"
+                                AutomationProperties.Name="Close settings" ToolTip="Close (Esc)" />
+                        <TextBlock Text="Settings" FontSize="24" FontWeight="SemiBold" />
+                    </DockPanel>
+                    <TextBlock Text="Everything stays on this computer. Record only with the consent of everyone involved."
+                               Foreground="{StaticResource Muted}" Margin="0,4,0,20" TextWrapping="Wrap" />
+
+                    <!-- Whisper -->
+                    <Border Style="{StaticResource CardBorder}" Padding="20" Margin="0,0,0,16">
+                        <StackPanel>
+                            <TextBlock Text="Speech to text" Style="{StaticResource CardTitle}" />
+                            <TextBlock Text="A local whisper.cpp model, e.g. ggml-base.en.bin. Recordings are transcribed automatically when you stop."
+                                       Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,3,0,12" />
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="Browse…" Command="{Binding BrowseWhisperModelCommand}" Margin="8,0,0,0"
+                                        AutomationProperties.Name="Browse for Whisper model" />
+                                <TextBox Style="{StaticResource InputBox}" Text="{Binding WhisperModelPath, UpdateSourceTrigger=PropertyChanged}"
+                                         Tag="C:\models\ggml-base.en.bin" AutomationProperties.Name="Whisper model path" />
+                            </DockPanel>
+                            <StackPanel Orientation="Horizontal" Margin="2,10,0,0"
+                                        Visibility="{Binding WhisperModelFound, Converter={x:Static vm:BoolToVisibleConverter.Instance}}">
+                                <TextBlock Text="&#xE73E;" Style="{StaticResource Icon}" Foreground="{StaticResource Success}" FontSize="12" Margin="0,0,6,0" />
+                                <TextBlock Text="Model found. Transcription is on." Foreground="{StaticResource Success}" FontSize="12" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="2,10,0,0"
+                                        Visibility="{Binding WhisperModelFound, Converter={x:Static vm:BoolToVisibleConverter.Instance}, ConverterParameter=invert}">
+                                <TextBlock Text="&#xE7BA;" Style="{StaticResource Icon}" Foreground="#C07A00" FontSize="12" Margin="0,0,6,0" />
+                                <TextBlock Text="No model at this path. Recordings will be saved but not transcribed." Foreground="#C07A00" FontSize="12" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Notes -->
+                    <Border Style="{StaticResource CardBorder}" Padding="20" Margin="0,0,0,16">
+                        <StackPanel>
+                            <TextBlock Text="Notes" Style="{StaticResource CardTitle}" />
+                            <TextBlock Text="“extractive” is rule-based, instant and fully offline. “llm” uses a local OpenAI-compatible server (Ollama, llama.cpp, LM Studio)."
+                                       Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,3,0,12" />
+                            <ComboBox ItemsSource="{Binding NotesProviders}" SelectedItem="{Binding NotesProvider}" Width="180" HorizontalAlignment="Left"
+                                      AutomationProperties.Name="Notes provider" />
+                            <StackPanel Margin="0,14,0,0">
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding NotesProvider}" Value="llm">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+                                <TextBlock Text="Endpoint" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,4" />
+                                <TextBox Style="{StaticResource InputBox}" Text="{Binding NotesBaseUrl, UpdateSourceTrigger=PropertyChanged}"
+                                         Tag="http://localhost:11434/v1/" AutomationProperties.Name="LLM endpoint" Margin="0,0,0,10" />
+                                <TextBlock Text="Model" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,4" />
+                                <TextBox Style="{StaticResource InputBox}" Text="{Binding NotesModel, UpdateSourceTrigger=PropertyChanged}"
+                                         Tag="llama3.2" AutomationProperties.Name="LLM model" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Button Style="{StaticResource PrimaryButton}" Command="{Binding SaveSettingsCommand}" HorizontalAlignment="Left"
+                            AutomationProperties.Name="Save settings">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE74E;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,8,0" />
+                            <TextBlock Text="Save settings" />
+                        </StackPanel>
+                    </Button>
+
+                    <!-- Shortcuts -->
+                    <Border Style="{StaticResource CardBorder}" Padding="20" Margin="0,24,0,0">
+                        <StackPanel>
+                            <TextBlock Text="Keyboard shortcuts" Style="{StaticResource CardTitle}" Margin="0,0,0,12" />
+                            <ItemsControl>
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="2" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.Resources>
+                                    <Style TargetType="ContentPresenter">
+                                        <Setter Property="Margin" Value="0,0,16,8" />
+                                    </Style>
+                                </ItemsControl.Resources>
+                                <vm:Shortcut Keys="Ctrl+R" Description="Start / stop recording" />
+                                <vm:Shortcut Keys="Ctrl+P" Description="Pause / resume" />
+                                <vm:Shortcut Keys="Ctrl+F" Description="Search all transcripts" />
+                                <vm:Shortcut Keys="Ctrl+G" Description="Generate notes" />
+                                <vm:Shortcut Keys="Ctrl+S" Description="Save notes" />
+                                <vm:Shortcut Keys="Ctrl+I" Description="Import a transcript" />
+                                <vm:Shortcut Keys="Ctrl+," Description="Settings" />
+                                <vm:Shortcut Keys="F5" Description="Refresh sessions" />
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:Shortcut}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Border Background="#ECEDF3" BorderBrush="{StaticResource Border}" BorderThickness="1,1,1,2" CornerRadius="5"
+                                                    Padding="7,2" MinWidth="58">
+                                                <TextBlock Text="{Binding Keys}" FontFamily="{StaticResource MonoFont}" FontSize="11" HorizontalAlignment="Center" />
+                                            </Border>
+                                            <TextBlock Text="{Binding Description}" Margin="10,0,0,0" VerticalAlignment="Center" Foreground="{StaticResource Muted}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- Toast -->
+            <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="24" MaxWidth="460" CornerRadius="12" Padding="14,10,8,10"
+                    Background="#1B1D27" Effect="{StaticResource ToastShadow}">
+                <Border.RenderTransform>
+                    <TranslateTransform />
+                </Border.RenderTransform>
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Opacity" Value="0" />
+                        <Setter Property="IsHitTestVisible" Value="False" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsToastVisible}" Value="True">
+                                <Setter Property="IsHitTestVisible" Value="True" />
+                                <DataTrigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.18" />
+                                            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)"
+                                                             From="14" To="0" Duration="0:0:0.22">
+                                                <DoubleAnimation.EasingFunction>
+                                                    <CubicEase EasingMode="EaseOut" />
+                                                </DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </DataTrigger.EnterActions>
+                                <DataTrigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.3" />
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </DataTrigger.ExitActions>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <DockPanel>
+                    <Grid DockPanel.Dock="Left" Margin="0,0,10,0" VerticalAlignment="Center">
+                        <TextBlock Text="&#xE73E;" Style="{StaticResource Icon}" Foreground="#5BD69A"
+                                   Visibility="{Binding ToastIsError, Converter={x:Static vm:BoolToVisibleConverter.Instance}, ConverterParameter=invert}" />
+                        <TextBlock Text="&#xE7BA;" Style="{StaticResource Icon}" Foreground="#FF8A8E"
+                                   Visibility="{Binding ToastIsError, Converter={x:Static vm:BoolToVisibleConverter.Instance}}" />
+                    </Grid>
+                    <Button DockPanel.Dock="Right" Content="&#xE711;" Command="{Binding DismissToastCommand}" Margin="8,0,0,0"
+                            Width="24" Height="24" FontSize="9" AutomationProperties.Name="Dismiss message" Style="{StaticResource SidebarIconButton}" />
+                    <TextBlock Text="{Binding ToastText}" Foreground="White" TextWrapping="Wrap" VerticalAlignment="Center" />
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

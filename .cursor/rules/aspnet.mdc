@@ -1,0 +1,10 @@
+---
+description: ASP.NET Core MVC conventions for the web app
+globs: ["src/Desklist.Web/**"]
+alwaysApply: false
+---
+- POST-redirect-GET for every form. Antiforgery is validated globally; keep `<form method="post">` tag helpers.
+- Controllers check the session exists and return `NotFound()` otherwise; never trust ids from the form.
+- Heavy work is queued on `ProcessingQueue`; pages poll the session status.
+- Options come from the `Desklist` config section (`DesklistOptions`), never hard-coded paths.
+- Razor encodes by default. Only use `Html.Raw` on text you encoded yourself.

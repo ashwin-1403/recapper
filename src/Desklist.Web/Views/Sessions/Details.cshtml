@@ -1,0 +1,281 @@
+@model SessionDetailsViewModel
+@{
+    ViewData["Title"] = Model.Session.Title;
+    var s = Model.Session;
+    var (statusText, statusCss) = Ui.Status(s);
+    int words = Model.Segments.Sum(x => Ui.Words(x.Text));
+    var busyText = s.ProcessingStatus switch
+    {
+        ProcessingStatus.Queued => "Queued. Waiting for the processor…",
+        ProcessingStatus.Transcribing => "Transcribing with Whisper…",
+        _ => "Writing notes…",
+    };
+}
+@if (Model.IsBusy)
+{
+    @* Without JavaScript, fall back to refreshing the page; site.js polls the API instead. *@
+    <noscript><meta http-equiv="refresh" content="3" /></noscript>
+}
+
+<header class="detail-head">
+    <a class="back" asp-action="Index">@Icons.Get("back", 14) All conversations</a>
+    <div class="detail-row">
+        <div class="detail-title">
+            <form method="post" asp-action="Rename" asp-route-id="@s.Id" class="title-form" data-autosave>
+                <input name="title" value="@s.Title" class="title-input" aria-label="Session title (press Enter to rename)"
+                       maxlength="200" required title="Click to rename · Enter saves · Esc reverts" />
+            </form>
+            <div class="chips">
+                <span class="meta-chip">@Icons.Get("calendar", 13) @s.StartedAt.ToLocalTime().ToString("dddd, d MMM yyyy · HH:mm")</span>
+                <span class="meta-chip">@Icons.Get("clock", 13) @Ui.Duration(s.DurationMs)</span>
+                <span class="meta-chip">@Icons.Get("users", 13) @Model.Speakers.Count @(Model.Speakers.Count == 1 ? "speaker" : "speakers")</span>
+                <span class="meta-chip">@Icons.Get("text", 13) @words words</span>
+                <span class="chip @statusCss" title="@s.ProcessingError">@statusText</span>
+            </div>
+        </div>
+
+        <div class="toolbar">
+            <form method="post" asp-action="GenerateNotes" asp-route-id="@s.Id">
+                <button class="btn btn-primary" disabled="@(Model.IsBusy || Model.Segments.Count == 0)" title="Write notes from the transcript">
+                    @Icons.Get("zap") @(Model.NotesMarkdown is null ? "Generate notes" : "Regenerate")
+                </button>
+            </form>
+            @if (Model.CanRetranscribe)
+            {
+                <form method="post" asp-action="Retranscribe" asp-route-id="@s.Id">
+                    <button class="btn" disabled="@Model.IsBusy" title="Run Whisper on the recording again">@Icons.Get("mic") Transcribe</button>
+                </form>
+            }
+            <div class="btn-group" role="group" aria-label="Export">
+                <span class="btn-group-ic" title="Export">@Icons.Get("download", 15)</span>
+                <a class="btn btn-seg" asp-action="Export" asp-route-id="@s.Id" asp-route-format="Markdown" title="Notes + transcript as Markdown">.md</a>
+                <a class="btn btn-seg" asp-action="Export" asp-route-id="@s.Id" asp-route-format="Text" title="Plain text">.txt</a>
+                <a class="btn btn-seg" asp-action="Export" asp-route-id="@s.Id" asp-route-format="Srt" title="Subtitles">.srt</a>
+            </div>
+            <form method="post" asp-action="Delete" asp-route-id="@s.Id" data-confirm="Delete “@s.Title” and its audio? This cannot be undone.">
+                <button class="icon-btn danger" aria-label="Delete session" title="Delete session">@Icons.Get("trash", 17)</button>
+            </form>
+        </div>
+    </div>
+</header>
+
+@if (Model.IsBusy)
+{
+    <div class="banner" data-poll="@s.Id" role="status">
+        <span class="spinner" aria-hidden="true"></span>
+        <div>
+            <strong data-poll-text>@busyText</strong>
+            <span class="muted">This page updates by itself when it's done.</span>
+        </div>
+        <div class="progress" aria-hidden="true"><span></span></div>
+    </div>
+}
+@if (s.ProcessingError is not null && s.ProcessingStatus == ProcessingStatus.Failed)
+{
+    <div class="alert alert-error" role="alert">@Icons.Get("alert", 18)<div><strong>Processing failed.</strong> @s.ProcessingError</div></div>
+}
+
+<div class="tabs" role="tablist" aria-label="Session views">
+    <button type="button" role="tab" id="tab-btn-notes" aria-controls="tab-notes" aria-selected="true" data-tab="notes">
+        @Icons.Get("notes", 15) Notes
+    </button>
+    <button type="button" role="tab" id="tab-btn-transcript" aria-controls="tab-transcript" aria-selected="false" data-tab="transcript" tabindex="-1">
+        @Icons.Get("message", 15) Transcript <span class="tab-count">@Model.Segments.Count</span>
+    </button>
+</div>
+
+<div class="detail-grid">
+    <div>
+        @* ---------- Notes ---------- *@
+        <section class="card" id="tab-notes" role="tabpanel" aria-labelledby="tab-btn-notes">
+            <div class="card-head">
+                <h2>Notes</h2>
+                @if (Model.NotesModel is not null)
+                {
+                    <span class="muted small">@Model.NotesModel@(Model.NotesEdited ? " · edited" : "")</span>
+                }
+                <span class="dirty" data-dirty-badge hidden>● Unsaved changes</span>
+                <span class="spacer"></span>
+                @if (Model.NotesMarkdown is not null)
+                {
+                    <button type="button" class="icon-btn" data-copy="#notes-md" aria-label="Copy notes as Markdown" title="Copy as Markdown">@Icons.Get("copy")</button>
+                    <button type="button" class="btn btn-sm" data-notes-edit title="Edit as Markdown (E)">@Icons.Get("pencil", 14) Edit</button>
+                }
+            </div>
+
+            @if (Model.NotesMarkdown is null)
+            {
+                <div class="empty-inline center">
+                    <span class="empty-ic sm">@Icons.Get("zap", 22)</span>
+                    <p><strong>No notes yet.</strong><br />
+                        @(Model.Segments.Count == 0
+                            ? (Model.IsBusy ? "They'll be written once the transcript is ready." : "There's no transcript to write notes from.")
+                            : "Generate a summary, decisions, Q&A and action items from the transcript.")</p>
+                </div>
+            }
+            else
+            {
+                <div class="notes-view" data-notes-view>
+                    @if (Model.Notes is { } n && !Model.NotesEdited)
+                    {
+                        <p class="summary">@n.Summary</p>
+                        <div class="note-sections">
+                            @if (n.Decisions.Count > 0)
+                            {
+                                <div class="note-block">
+                                    <h3>@Icons.Get("check-circle", 15) Decisions</h3>
+                                    <ul class="ticks">@foreach (var d in n.Decisions) { <li>@d</li> }</ul>
+                                </div>
+                            }
+                            @if (n.ActionItems.Count > 0)
+                            {
+                                <div class="note-block">
+                                    <h3>@Icons.Get("list", 15) Action items</h3>
+                                    <ul class="todo">
+                                        @foreach (var a in n.ActionItems)
+                                        {
+                                            <li>
+                                                <label><input type="checkbox" data-local-check /> <span>@a.Task</span></label>
+                                                @if (a.Owner is not null) { <span class="owner" style="--c:@Ui.SpeakerColor(a.Owner)">@a.Owner</span> }
+                                                @if (a.Due is not null) { <span class="muted small">due @a.Due</span> }
+                                            </li>
+                                        }
+                                    </ul>
+                                </div>
+                            }
+                            @if (n.Questions.Count > 0)
+                            {
+                                <div class="note-block wide">
+                                    <h3>@Icons.Get("message", 15) Questions &amp; answers</h3>
+                                    <dl class="qa">
+                                        @foreach (var q in n.Questions)
+                                        {
+                                            <div><dt>@q.Question</dt><dd class="@(q.Answer is null ? "unanswered" : "")">@(q.Answer ?? "Not answered.")</dd></div>
+                                        }
+                                    </dl>
+                                </div>
+                            }
+                            @if (n.KeyPoints.Count > 0)
+                            {
+                                <div class="note-block wide">
+                                    <h3>@Icons.Get("text", 15) Key points</h3>
+                                    <ul class="dots">@foreach (var k in n.KeyPoints) { <li>@k</li> }</ul>
+                                </div>
+                            }
+                            @if (n.OpenQuestions.Count > 0)
+                            {
+                                <div class="note-block">
+                                    <h3>@Icons.Get("help", 15) Open questions</h3>
+                                    <ul class="dots">@foreach (var o in n.OpenQuestions) { <li>@o</li> }</ul>
+                                </div>
+                            }
+                            @if (n.FollowUps.Count > 0)
+                            {
+                                <div class="note-block">
+                                    <h3>@Icons.Get("refresh", 15) Follow-up topics</h3>
+                                    <ul class="dots">@foreach (var f in n.FollowUps) { <li>@f</li> }</ul>
+                                </div>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <pre class="md-view">@Model.NotesMarkdown</pre>
+                    }
+                </div>
+
+                <form method="post" asp-action="SaveNotes" asp-route-id="@s.Id" class="notes-edit" data-notes-form hidden>
+                    <textarea id="notes-md" name="markdown" class="md-editor" spellcheck="true" aria-label="Notes in Markdown">@Model.NotesMarkdown</textarea>
+                    <div class="form-actions">
+                        <button class="btn btn-primary">@Icons.Get("check") Save notes</button>
+                        <button type="button" class="btn btn-ghost" data-notes-cancel>Cancel</button>
+                        <span class="hint"><kbd>Ctrl</kbd> <kbd>S</kbd> saves</span>
+                    </div>
+                </form>
+            }
+        </section>
+
+        @* ---------- Transcript ---------- *@
+        <section class="card" id="tab-transcript" role="tabpanel" aria-labelledby="tab-btn-transcript" hidden>
+            <div class="card-head">
+                <label class="filter">
+                    @Icons.Get("filter", 14)
+                    <input type="search" id="transcript-filter" placeholder="Filter by word or speaker…" aria-label="Filter transcript" autocomplete="off" />
+                </label>
+                <span class="spacer"></span>
+                <span class="muted small" data-line-count data-total="@Model.Segments.Count" data-words="@words">@Model.Segments.Count lines · @words words</span>
+            </div>
+
+            @if (Model.Segments.Count == 0)
+            {
+                <div class="empty-inline center">
+                    <span class="empty-ic sm">@Icons.Get("mic", 22)</span>
+                    <p>@(Model.IsBusy ? "Transcribing… lines will appear here." : "No transcript for this session.")</p>
+                </div>
+            }
+            else
+            {
+                <ol class="transcript">
+                    @foreach (var seg in Model.Segments)
+                    {
+                        var name = seg.SpeakerName ?? "Unknown";
+                        var color = Ui.SpeakerColor(name);
+                        var clock = SessionExporter.Clock(seg.StartMs);
+                        <li id="seg-@seg.Id" class="line" data-search="@($"{name} {seg.Text}".ToLowerInvariant())" style="--c:@color">
+                            <span class="avatar" aria-hidden="true">@Ui.Initials(name)</span>
+                            <div class="line-body">
+                                <div class="line-meta">
+                                    <strong class="speaker">@name</strong>
+                                    <a class="mono muted stamp" href="#seg-@seg.Id" title="Link to this line">@clock</a>
+                                    @if (seg.Edited) { <span class="tag" title="Original: @seg.OriginalText">edited</span> }
+                                </div>
+                                <p class="line-text">@seg.Text</p>
+                                <form method="post" asp-action="EditSegment" asp-route-id="@s.Id" class="line-form" hidden>
+                                    <input type="hidden" name="segmentId" value="@seg.Id" />
+                                    <textarea name="text" rows="2" aria-label="Edit line at @clock">@seg.Text</textarea>
+                                    <div class="form-actions">
+                                        <button class="btn btn-primary btn-sm">Save</button>
+                                        <button type="button" class="btn btn-ghost btn-sm" data-line-cancel>Cancel</button>
+                                        <span class="hint"><kbd>Enter</kbd> saves · <kbd>Esc</kbd> cancels</span>
+                                    </div>
+                                </form>
+                            </div>
+                            <button type="button" class="icon-btn line-edit" data-line-edit aria-label="Edit line at @clock" title="Edit (or double-click the line)">@Icons.Get("pencil", 15)</button>
+                        </li>
+                    }
+                </ol>
+                <p class="empty-inline center" id="filter-empty" hidden>No lines match this filter.</p>
+            }
+        </section>
+    </div>
+
+    @* ---------- Speakers ---------- *@
+    <aside class="card speakers" aria-labelledby="speakers-h">
+        <div class="card-head"><h2 id="speakers-h">Speakers</h2></div>
+        @if (Model.Speakers.Count == 0)
+        {
+            <p class="empty-inline">No speakers yet.</p>
+        }
+        else
+        {
+            <p class="muted small pad">Click a name to rename it. New names stick after re-transcribing.</p>
+            <ul class="speaker-list">
+                @foreach (var sp in Model.Speakers)
+                {
+                    var lines = Model.Segments.Count(x => x.SpeakerId == sp.Id);
+                    <li>
+                        <form method="post" asp-action="RenameSpeaker" asp-route-id="@s.Id" class="speaker" style="--c:@Ui.SpeakerColor(sp.DisplayName)">
+                            <input type="hidden" name="speakerId" value="@sp.Id" />
+                            <span class="avatar" aria-hidden="true">@Ui.Initials(sp.DisplayName)</span>
+                            <span class="speaker-body">
+                                <input name="name" value="@sp.DisplayName" class="inline-input" aria-label="Name for @sp.ModelLabel" required maxlength="100" />
+                                <span class="muted small">@Ui.SourceLabel(sp.Source) · @lines @(lines == 1 ? "line" : "lines")</span>
+                            </span>
+                            <button class="icon-btn save-name" aria-label="Save name for @sp.ModelLabel" title="Save name">@Icons.Get("check", 15)</button>
+                        </form>
+                    </li>
+                }
+            </ul>
+        }
+    </aside>
+</div>

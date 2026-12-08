@@ -1,0 +1,29 @@
+﻿@{
+    ViewData["Title"] = "Privacy";
+}
+<header class="page-head">
+    <div>
+        <h1>Privacy</h1>
+        <p class="muted">Recapper keeps everything on the machine that runs it.</p>
+    </div>
+</header>
+
+<div class="privacy-grid">
+    <div class="card pad feature">
+        <span class="stat-ic" style="--c:#6C5CE7">@Icons.Get("shield", 18)</span>
+        <h2>Stored locally</h2>
+        <p class="muted">Transcripts, notes and settings live in a local SQLite database. Uploaded recordings sit next to it, one folder per session.</p>
+    </div>
+    <div class="card pad feature">
+        <span class="stat-ic" style="--c:#2E86DE">@Icons.Get("mic", 18)</span>
+        <h2>Processed locally</h2>
+        <p class="muted">Speech-to-text runs on this computer with whisper.cpp. Notes use offline rules, or a local LLM server you set up yourself.</p>
+    </div>
+    <div class="card pad feature">
+        <span class="stat-ic" style="--c:#E5484D">@Icons.Get("trash", 18)</span>
+        <h2>Deleted for real</h2>
+        <p class="muted">Deleting a session removes its database rows and its audio folder.</p>
+    </div>
+</div>
+
+<div class="alert alert-warn">@Icons.Get("alert", 18)<div>Record people only with their consent, and follow the laws that apply to you.</div></div>

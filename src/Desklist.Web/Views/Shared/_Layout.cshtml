@@ -1,0 +1,63 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <title>@ViewData["Title"] · Recapper</title>
+    <script>
+        // Apply the saved theme before first paint, so there is no flash.
+        (function () {
+            var t = localStorage.getItem("desklist-theme");
+            if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+            document.documentElement.dataset.theme = t;
+        })();
+    </script>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <div class="app">
+        <aside class="sidebar" id="sidebar" aria-label="Sessions">
+            @await Component.InvokeAsync("SessionSidebar", new { activeId = ViewContext.RouteData.Values["id"] as string, query = Context.Request.Query["q"].ToString() })
+        </aside>
+
+        <main class="main" id="main" tabindex="-1">
+            <button class="icon-btn menu-btn" type="button" data-toggle-sidebar aria-label="Show sessions" aria-controls="sidebar">@Icons.Get("menu", 18)</button>
+            @RenderBody()
+        </main>
+    </div>
+
+    <div class="toasts" id="toasts" role="status" aria-live="polite">
+        @if (TempData["Message"] is string msg)
+        {
+            <div class="toast">@Icons.Get("check-circle", 18, "toast-ic ok")<span>@msg</span><button type="button" class="toast-x" aria-label="Dismiss">@Icons.Get("x", 14)</button></div>
+        }
+        @if (TempData["Error"] is string err)
+        {
+            <div class="toast toast-error">@Icons.Get("alert", 18, "toast-ic")<span>@err</span><button type="button" class="toast-x" aria-label="Dismiss">@Icons.Get("x", 14)</button></div>
+        }
+    </div>
+
+    <dialog class="dialog" id="shortcuts" aria-labelledby="shortcuts-title">
+        <div class="dialog-head">
+            <h2 id="shortcuts-title">@Icons.Get("keyboard", 18) Keyboard shortcuts</h2>
+            <button type="button" class="icon-btn" data-close-dialog aria-label="Close">@Icons.Get("x")</button>
+        </div>
+        <dl class="kbd-list">
+            <div><dt><kbd>Ctrl</kbd> <kbd>K</kbd> or <kbd>/</kbd></dt><dd>Search transcripts</dd></div>
+            <div><dt><kbd>N</kbd></dt><dd>New conversation (import)</dd></div>
+            <div><dt><kbd>1</kbd> / <kbd>2</kbd></dt><dd>Notes / Transcript tab</dd></div>
+            <div><dt><kbd>E</kbd></dt><dd>Edit notes</dd></div>
+            <div><dt><kbd>Ctrl</kbd> <kbd>S</kbd></dt><dd>Save notes</dd></div>
+            <div><dt><kbd>F</kbd></dt><dd>Filter the transcript</dd></div>
+            <div><dt>Double-click a line</dt><dd>Edit it · <kbd>Enter</kbd> saves · <kbd>Esc</kbd> cancels</dd></div>
+            <div><dt><kbd>T</kbd></dt><dd>Toggle dark mode</dd></div>
+            <div><dt><kbd>?</kbd></dt><dd>This list</dd></div>
+        </dl>
+    </dialog>
+
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

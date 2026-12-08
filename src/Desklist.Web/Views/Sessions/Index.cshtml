@@ -1,0 +1,96 @@
+@model SessionListViewModel
+@{
+    ViewData["Title"] = string.IsNullOrWhiteSpace(Model.Query) ? "Conversations" : $"Search: {Model.Query}";
+    var sessions = Model.Sessions;
+    long totalMs = sessions.Sum(s => s.DurationMs);
+    int ready = sessions.Count(s => s.ProcessingStatus == ProcessingStatus.Done);
+    int busy = sessions.Count(Ui.IsBusy);
+    int attention = sessions.Count(s => s.ProcessingStatus is ProcessingStatus.Failed or ProcessingStatus.None);
+}
+
+<header class="page-head">
+    <div>
+        <h1>Conversations</h1>
+        <p class="muted">Transcripts, notes and recordings. Everything stays on this computer.</p>
+    </div>
+    <a class="btn btn-primary" asp-action="Import">@Icons.Get("upload") Import</a>
+</header>
+
+<section class="stats" aria-label="Overview">
+    <div class="stat">
+        <span class="stat-ic" style="--c:#6C5CE7">@Icons.Get("message", 18)</span>
+        <div><strong>@sessions.Count</strong><span>Sessions</span></div>
+    </div>
+    <div class="stat">
+        <span class="stat-ic" style="--c:#2E86DE">@Icons.Get("clock", 18)</span>
+        <div><strong>@Ui.Duration(totalMs)</strong><span>Total talk time</span></div>
+    </div>
+    <div class="stat">
+        <span class="stat-ic" style="--c:#27AE60">@Icons.Get("check-circle", 18)</span>
+        <div><strong>@ready</strong><span>Ready with notes</span></div>
+    </div>
+    <div class="stat">
+        <span class="stat-ic" style="--c:@(busy > 0 ? "#E67E22" : "#8C92A8")">@Icons.Get(busy > 0 ? "refresh" : "alert", 18, busy > 0 ? "spin" : null)</span>
+        <div><strong>@(busy > 0 ? busy : attention)</strong><span>@(busy > 0 ? "Processing now" : "Need attention")</span></div>
+    </div>
+</section>
+
+@if (!string.IsNullOrWhiteSpace(Model.Query))
+{
+    <section class="card search-results" aria-labelledby="results-h">
+        <div class="card-head">
+            <h2 id="results-h">@Icons.Get("search") @Model.Hits.Count @(Model.Hits.Count == 1 ? "match" : "matches") for “@Model.Query”</h2>
+            <a class="btn btn-ghost btn-sm" asp-action="Index">@Icons.Get("x", 14) Clear</a>
+        </div>
+        @if (Model.Hits.Count == 0)
+        {
+            <p class="empty-inline">Nothing matched. Search looks inside every transcript and matches words by prefix.</p>
+        }
+        else
+        {
+            <ul class="hits">
+                @foreach (var hit in Model.Hits)
+                {
+                    <li>
+                        <a class="hit" asp-action="Details" asp-route-id="@hit.SessionId" asp-fragment="seg-@hit.SegmentId">
+                            <span class="hit-top"><strong>@hit.SessionTitle</strong><span class="mono muted">@SessionExporter.Clock(hit.StartMs)</span></span>
+                            @* Encoded first, then SQLite's [match] markers turned into <mark>. *@
+                            <span class="hit-snippet">@Html.Raw(System.Net.WebUtility.HtmlEncode(hit.Snippet).Replace("[", "<mark>").Replace("]", "</mark>"))</span>
+                        </a>
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+}
+
+@if (sessions.Count == 0)
+{
+    <section class="empty">
+        <span class="empty-ic">@Icons.Get("wave", 30)</span>
+        <h2>No conversations yet</h2>
+        <p>Import a transcript from Teams, Zoom or Meet (.txt, .srt, .vtt), upload a WAV recording, or record one with the Windows desktop app.</p>
+        <a class="btn btn-primary" asp-action="Import">@Icons.Get("upload") Import your first conversation</a>
+    </section>
+}
+else
+{
+    <h2 class="section-title">Recent</h2>
+    <div class="session-grid">
+        @foreach (var s in sessions)
+        {
+            var (text, css) = Ui.Status(s);
+            <a class="session-card" asp-action="Details" asp-route-id="@s.Id">
+                <span class="sc-top">
+                    <span class="sc-ic">@Icons.Get(s.Status == SessionStatus.Imported ? "file" : "mic", 16)</span>
+                    <span class="chip @css">@text</span>
+                </span>
+                <strong class="sc-title">@s.Title</strong>
+                <span class="sc-meta">
+                    <span>@Icons.Get("calendar", 13) @s.StartedAt.ToLocalTime().ToString("ddd, MMM d · HH:mm")</span>
+                    <span>@Icons.Get("clock", 13) @Ui.Duration(s.DurationMs)</span>
+                </span>
+            </a>
+        }
+    </div>
+}

@@ -1,0 +1,11 @@
+---
+description: C# style for this repo
+globs: ["**/*.cs"]
+alwaysApply: false
+---
+- File-scoped namespaces, primary constructors, collection expressions, `sealed` by default.
+- Nullable reference types are on: no `!` unless the invariant is obvious from the line above.
+- Async all the way; every async method that can be long takes a `CancellationToken`.
+- Records for data, classes for behaviour. No static mutable state.
+- Catch only what you can handle. Store user-facing errors on the session (`SetProcessing(..., Failed, message)`).
+- Use `CultureInfo.InvariantCulture` for anything written to disk or the database.

@@ -1,0 +1,19 @@
+﻿@model ErrorViewModel
+@{
+    ViewData["Title"] = "Error";
+}
+
+<section class="empty">
+    <span class="empty-ic danger">@Icons.Get("alert", 30)</span>
+    <h1>Something went wrong</h1>
+    <p>An error occurred while processing your request.</p>
+    @if (Model.ShowRequestId)
+    {
+        <p class="muted small">Request ID: <code>@Model.RequestId</code></p>
+    }
+    <p class="muted small">
+        For details while debugging locally, set <code>ASPNETCORE_ENVIRONMENT=Development</code> and restart.
+        Don't enable Development on a deployed app: it can expose sensitive information.
+    </p>
+    <a class="btn btn-primary" asp-controller="Sessions" asp-action="Index">@Icons.Get("back") Back to conversations</a>
+</section>

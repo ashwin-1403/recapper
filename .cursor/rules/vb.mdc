@@ -1,0 +1,10 @@
+---
+description: VB.NET conventions (WinForms exporter and any legacy VB code)
+globs: ["**/*.vb"]
+alwaysApply: false
+---
+- `Option Strict On` semantics: explicit conversions with `CType`/`DirectCast`, no late binding.
+- `Try/Catch/Finally` and `Using`, never `On Error`.
+- Event handlers use `Handles`; keep designer code in `*.Designer.vb` only.
+- Call into `Desklist.Core` rather than duplicating logic in VB.
+- When migrating VB6: map `Variant` to a concrete type, ADO Recordset to ADO.NET/Dapper, `Collection` to `List(Of T)`, and keep a characterisation test per migrated routine.

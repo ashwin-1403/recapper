@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Desklist.Core/Desklist.Core.csproj" />
+    <Project Path="src/Desklist.Desktop/Desklist.Desktop.csproj" />
+    <Project Path="src/Desklist.Web/Desklist.Web.csproj" />
+  </Folder>
+  <Folder Name="/src/Desklist.Exporter.VB/">
+    <Project Path="src/Desklist.Exporter.VB/Desklist.Exporter.vbproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Desklist.Core.Tests/Desklist.Core.Tests.csproj" />
+  </Folder>
+</Solution>

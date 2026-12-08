@@ -1,0 +1,23 @@
+---
+description: Desklist.NET architecture and ground rules. Always applied.
+alwaysApply: true
+---
+# Desklist.NET
+
+Local-first meeting notes: record mic + system audio, transcribe with Whisper, write structured notes, search everything.
+Nothing leaves the machine unless the user points notes at an LLM endpoint themselves.
+
+## Layout
+- `src/Desklist.Core` — all business logic (net10.0, no UI). Storage, notes, import/export, audio DSP, transcription, state machine.
+- `src/Desklist.Web` — ASP.NET Core MVC. Controllers stay thin: validate, call Core, redirect.
+- `src/Desklist.Desktop` — WPF, MVVM with CommunityToolkit.Mvvm. Windows only (NAudio WASAPI).
+- `src/Desklist.Exporter.VB` — VB.NET WinForms bulk exporter that uses Core.
+- `tests/Desklist.Core.Tests` — xUnit.
+
+## Rules
+- New logic goes in Core with a test. UI projects only wire things up.
+- Schema changes: append a step to `Migrations.cs`. Never edit a shipped step.
+- All SQL is parameterised. User search text goes through `DesklistStore.ToFtsQuery`.
+- Long work (Whisper, LLM) never runs on the UI thread or inside a web request: `Task.Run` in WPF, `ProcessingQueue` in web.
+- Keep the original Desklist behaviour: speakers upsert by (source, label); renamed speakers survive re-transcription.
+- Before finishing: `dotnet build` with zero warnings (warnings are errors) and `dotnet test` green.

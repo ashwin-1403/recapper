@@ -1,0 +1,18 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-test:
+    # Windows so the WPF and WinForms projects are built with their real targeting packs.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet restore Desklist.slnx
+      - run: dotnet build Desklist.slnx --no-restore -c Release
+      - run: dotnet test Desklist.slnx --no-build -c Release --logger trx

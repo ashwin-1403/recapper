@@ -1,0 +1,10 @@
+---
+description: How to write and run tests
+globs: ["tests/**"]
+alwaysApply: false
+---
+- xUnit. Test names read as sentences: `Renamed_speakers_survive_retranscription`.
+- Storage tests use a real SQLite file in a temp folder (`StoreFixture`), not mocks.
+- Fakes over mocking libraries: `FakeTranscriber`, `StubHandler` for HttpClient.
+- A bug fix starts with a failing test that reproduces it.
+- Run: `dotnet test`. Everything must pass on macOS, Linux and Windows.

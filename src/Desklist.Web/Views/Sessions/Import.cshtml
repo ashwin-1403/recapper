@@ -1,0 +1,97 @@
+@model ImportViewModel
+@{
+    ViewData["Title"] = "Import";
+    // After a failed post, reopen the source the user was using.
+    var source = Model.AudioFile is not null ? "audio" : Model.TranscriptFile is not null ? "file" : "paste";
+}
+
+<header class="detail-head">
+    <a class="back" asp-action="Index">@Icons.Get("back", 14) All conversations</a>
+    <div class="page-head flush">
+        <div>
+            <h1>New conversation</h1>
+            <p class="muted">Paste or upload a transcript from Teams, Zoom or Meet, or upload a WAV recording to transcribe on this computer.</p>
+        </div>
+    </div>
+</header>
+
+<div class="import-grid">
+    <form method="post" enctype="multipart/form-data" asp-action="Import" class="card import-card" id="import-form" data-source="@source">
+        <div asp-validation-summary="All" class="alert alert-error" role="alert"></div>
+
+        <div class="field">
+            <label asp-for="Title">Title <span class="muted">(optional)</span></label>
+            <input asp-for="Title" class="input" placeholder="e.g. Release sync" />
+        </div>
+
+        <div class="field">
+            <span class="label" id="source-label">Source</span>
+            <div class="segmented" role="tablist" aria-labelledby="source-label">
+                <button type="button" role="tab" data-source-tab="paste">@Icons.Get("text", 15) Paste text</button>
+                <button type="button" role="tab" data-source-tab="file">@Icons.Get("file", 15) Transcript file</button>
+                <button type="button" role="tab" data-source-tab="audio" disabled="@(!Model.CanTranscribe)"
+                        title="@(Model.CanTranscribe ? "Transcribe a WAV recording with Whisper" : "Needs a Whisper model: set Desklist:WhisperModelPath")">
+                    @Icons.Get("wave", 15) Recording
+                </button>
+            </div>
+        </div>
+
+        <div class="source-panel" data-source-panel="paste">
+            <label asp-for="TranscriptText" class="sr-only"></label>
+            <textarea asp-for="TranscriptText" class="input mono" rows="10" data-line-counter
+                      placeholder="[00:00] Alice: Can we ship on Friday?&#10;[00:04] Bob: Yes, QA signed off."></textarea>
+            <p class="hint" data-line-counter-out>One line per utterance: <code>[mm:ss] Name: text</code>. SRT and VTT also work.</p>
+        </div>
+
+        <div class="source-panel" data-source-panel="file" hidden>
+            <label class="dropzone" data-dropzone>
+                <input asp-for="TranscriptFile" type="file" accept=".txt,.srt,.vtt" class="sr-only" />
+                <span class="dz-ic">@Icons.Get("upload", 26)</span>
+                <strong data-dz-name>Drop a .txt, .srt or .vtt file</strong>
+                <span class="muted">or click to browse</span>
+            </label>
+        </div>
+
+        <div class="source-panel" data-source-panel="audio" hidden>
+            @if (Model.CanTranscribe)
+            {
+                <label class="dropzone" data-dropzone>
+                    <input asp-for="AudioFile" type="file" accept=".wav,audio/wav" class="sr-only" />
+                    <span class="dz-ic">@Icons.Get("wave", 26)</span>
+                    <strong data-dz-name>Drop a .wav recording</strong>
+                    <span class="muted">Transcribed locally with Whisper. Nothing is uploaded anywhere.</span>
+                </label>
+            }
+            else
+            {
+                <div class="alert alert-warn">@Icons.Get("alert", 18)<div>Recording import needs a Whisper model. Set <code>Desklist:WhisperModelPath</code> and restart.</div></div>
+            }
+        </div>
+
+        <label class="switch">
+            <input asp-for="GenerateNotes" />
+            <span class="switch-track" aria-hidden="true"></span>
+            <span>Write notes right away <span class="muted">(summary, decisions, Q&amp;A, action items)</span></span>
+        </label>
+
+        <div class="form-actions">
+            <button class="btn btn-primary btn-lg">@Icons.Get("upload") Import</button>
+            <a asp-action="Index" class="btn btn-ghost">Cancel</a>
+        </div>
+    </form>
+
+    <aside class="card tips">
+        <div class="card-head"><h2>Formats that work</h2></div>
+        <div class="pad">
+            <h3>Plain text</h3>
+            <pre class="example">[00:00] Alice: Can we ship Friday?
+[00:04] Bob: Yes, QA signed off.</pre>
+            <h3>SRT / VTT subtitles</h3>
+            <pre class="example">1
+00:00:00,000 --> 00:00:03,500
+Alice: Can we ship Friday?</pre>
+            <h3>WAV recording</h3>
+            <p class="muted small">Any sample rate. It's resampled to 16 kHz and transcribed by Whisper on this machine.</p>
+        </div>
+    </aside>
+</div>
